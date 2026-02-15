@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>2D Sandbox Game - Family Edition</title>
+   <script src="https://cdn.tailwindcss.com"></script>
+   <style>
+       @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;600&display=swap');
+
+
+       .logo {
+           position: fixed;
+           top: 10px;
+           left: 10px;
+           width: 100px;
+           height: auto;
+           z-index: 9999;
+       }
+       
+       body {
+           font-family: 'Fredoka', sans-serif;
+           background-color: #0f172a;
+           color: #e2e8f0;
+           overflow-x: hidden;
+       }
+       
+       .game-canvas {
+           image-rendering: pixelated;
+           cursor: crosshair;
+           box-shadow: 0 0 20px rgba(0,0,0,0.5);
+       }
+       
+       .element-btn {
+           transition: all 0.2s ease;
+           position: relative;
+           overflow: hidden;
+       }
+       
+       .element-btn:hover {
+           transform: translateY(-2px);
+           box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+       }
+       
+       .element-btn.active {
+           box-shadow: 0 0 0 3px white, 0 4px 12px rgba(0,0,0,0.3);
+           transform: scale(1.05);
+       }
+       
+       .slider-thumb::-webkit-slider-thumb {
+           -webkit-appearance: none;
+           appearance: none;
+           width: 20px;
+           height: 20px;
+           background: #60a5fa;
+           cursor: pointer;
+           border-radius: 50%;
+           border: 2px solid white;
+       }
+       
+       .slider-thumb::-moz-range-thumb {
+           width: 20px;
+           height: 20px;
+           background: #60a5fa;
+           cursor: pointer;
+           border-radius: 50%;
+           border: 2px solid white;
+       }
+       
+       @keyframes pulse-glow {
+           0%, 100% { opacity: 1; }
+           50% { opacity: 0.7; }
+       }
+       
+       .animate-pulse-slow {
+           animation: pulse-glow 2s infinite;
+       }
+       
+       .glass-panel {
+           background: rgba(30, 41, 59, 0.7);
+           backdrop-filter: blur(10px);
+           border: 1px solid rgba(255,255,255,0.1);
+       }
+       
+       .tooltip {
+           position: absolute;
+           background: rgba(0,0,0,0.9);
+           color: white;
+           padding: 4px 8px;
+           border-radius: 4px;
+           font-size: 12px;
+           pointer-events: none;
+           opacity: 0;
+           transition: opacity 0.2s;
+           z-index: 50;
+       }
+       
+       .element-btn:hover .tooltip {
+           opacity: 1;
+       }
+   </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+     <!--logo-->
+    <img src="logo.png" class="logo">
+
+   <!-- Header -->
+   <header class="w-full py-6 px-4 text-center relative overflow-hidden">
+       <div class="absolute inset-0 bg-gradient-to-r from-blue-900/20 via-purple-900/20 to-pink-900/20 animate-pulse-slow"></div>
+       <h1 class="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 relative z-10">
+           🏠 2D Sandbox Game - Family Edition
+       </h1>
+       <p class="text-slate-400 mt-2 text-sm md:text-base relative z-10">Create your own world with sand, water, fire, and living families!</p>
+       <p> Developed by <a href="https://github.com/praveen793s">Praveen Phulwar</a></p>
+   </header>
+
+   <!-- Main Game Area -->
+   <main class="flex-1 flex flex-col lg:flex-row gap-4 p-4 max-w-7xl mx-auto w-full">
+       
+       <!-- Canvas Container -->
+       <div class="flex-1 flex flex-col gap-4">
+           <div class="relative rounded-xl overflow-hidden border-2 border-slate-700 bg-slate-900 shadow-2xl">
+               <canvas id="gameCanvas" class="game-canvas w-full h-auto block" width="800" height="600"></canvas>
+               <div id="notification" class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-black/70 text-white px-4 py-2 rounded-full text-sm opacity-0 transition-opacity duration-300 pointer-events-none"></div>
+           </div>
+           
+           <button id="clearBtn" class="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-colors shadow-lg flex items-center justify-center gap-2">
+               <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                   <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+               </svg>
+               Clear Canvas
+           </button>
+       </div>
+
+       <!-- Control Panel -->
+       <div class="w-full lg:w-80 flex flex-col gap-4">
+           
+           <!-- Elements Panel -->
+           <div class="glass-panel rounded-xl p-4">
+               <h2 class="text-lg font-semibold mb-3 text-blue-300 flex items-center gap-2">
+                   <span>🎨</span> Elements
+               </h2>
+               <div class="grid grid-cols-3 gap-2" id="elementButtons">
+                   <!-- Buttons generated by JS -->
+               </div>
+           </div>
+
+           <!-- Brush Settings -->
+           <div class="glass-panel rounded-xl p-4">
+               <h2 class="text-lg font-semibold mb-3 text-purple-300 flex items-center gap-2">
+                   <span>🖌️</span> Brush Size
+               </h2>
+               <div class="flex items-center gap-3">
+                   <input type="range" id="brushSize" min="1" max="20" value="5" class="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider-thumb">
+                   <span id="brushSizeValue" class="text-xl font-bold text-white w-12 text-center">5px</span>
+               </div>
+           </div>
+
+           <!-- Stats Panel -->
+           <div class="glass-panel rounded-xl p-4">
+               <h2 class="text-lg font-semibold mb-3 text-green-300 flex items-center gap-2">
+                   <span>📊</span> World Stats
+               </h2>
+               <div class="space-y-2 text-sm">
+                   <div class="flex justify-between">
+                       <span class="text-slate-400">Population:</span>
+                       <span id="populationCount" class="font-mono text-white">0</span>
+                   </div>
+                   <div class="flex justify-between">
+                       <span class="text-slate-400">Houses:</span>
+                       <span id="houseCount" class="font-mono text-white">0</span>
+                   </div>
+                   <div class="flex justify-between">
+                       <span class="text-slate-400">Next Family:</span>
+                       <span id="nextSpawn" class="font-mono text-yellow-400">60s</span>
+                   </div>
+               </div>
+           </div>
+
+           <!-- Instructions -->
+           <div class="glass-panel rounded-xl p-4 text-xs text-slate-400 leading-relaxed">
+               <h3 class="font-semibold text-slate-300 mb-2">How to Play:</h3>
+               <ul class="space-y-1 list-disc list-inside">
+                   <li>Select an element and draw on the canvas</li>
+                   <li><span class="text-blue-400">Blue</span> = Male, <span class="text-pink-400">Pink</span> = Female</li>
+                   <li>New family members spawn every 60 seconds</li>
+                   <li>Houses auto-build at 10+ population</li>
+                   <li>Water puts out fire, sand absorbs water</li>
+               </ul>
+           </div>
+       </div>
+   </main>
+
+   <script>
+       // Game Configuration
+       const CONFIG = {
+           width: 200,
+           height: 150,
+           scale: 4, // Each particle is 4x4 pixels for performance
+           spawnInterval: 60000, // 60 seconds
+           houseThreshold: 10,
+           colors: {
+               sand: { r: 194, g: 178, b: 128 },
+               water: { r: 64, g: 164, b: 223 },
+               soil: { r: 101, g: 67, b: 33 },
+               fire: { r: 255, g: 100, b: 50 },
+               wood: { r: 139, g: 90, b: 43 },
+               stone: { r: 128, g: 128, b: 128 },
+               male: { r: 100, g: 150, b: 255 },
+               female: { r: 255, g: 105, b: 180 },
+               house: { r: 210, g: 180, b: 140 },
+               smoke: { r: 100, g: 100, b: 100 }
+           }
+       };
+
+       // Element Definitions
+       const ELEMENTS = {
+           sand: { name: 'Sand', color: '#C2B280', icon: '🏖️', desc: 'Falls and piles up' },
+           water: { name: 'Water', color: '#40A4DF', icon: '💧', desc: 'Flows and extinguishes fire' },
+           soil: { name: 'Soil', color: '#654321', icon: '🌱', desc: 'Static earth' },
+           fire: { name: 'Fire', color: '#FF6432', icon: '🔥', desc: 'Burns upward' },
+           wood: { name: 'Wood', color: '#8B5A2B', icon: '🪵', desc: 'Burns slowly' },
+           stone: { name: 'Stone', color: '#808080', icon: '🪨', desc: 'Solid rock' },
+           male: { name: 'Boy', color: '#6496FF', icon: '👦', desc: 'Male character' },
+           female: { name: 'Girl', color: '#FF69B4', icon: '👧', desc: 'Female character' }
+       };
+
+       // Game State
+       let grid = [];
+       let nextGrid = [];
+       let humans = [];
+       let houses = [];
+       let lastSpawnTime = Date.now();
+       let selectedElement = 'sand';
+       let brushSize = 5;
+       let isDrawing = false;
+       let animationId;
+       let population = 0;
+
+       // Canvas Setup
+       const canvas = document.getElementById('gameCanvas');
+       const ctx = canvas.getContext('2d');
+       
+       // Set canvas size based on config
+       canvas.width = CONFIG.width * CONFIG.scale;
+       canvas.height = CONFIG.height * CONFIG.scale;
+
+       // Initialize Grid
+       function initGrid() {
+           grid = new Array(CONFIG.width * CONFIG.height).fill(0);
+           nextGrid = new Array(CONFIG.width * CONFIG.height).fill(0);
+           humans = [];
+           houses = [];
+           population = 0;
+           updateStats();
+       }
+
+       // Get index from x,y
+       function getIndex(x, y) {
+           if (x < 0 || x >= CONFIG.width || y < 0 || y >= CONFIG.height) return -1;
+           return y * CONFIG.width + x;
+       }
+
+       // Get cell
+       function getCell(x, y) {
+           const idx = getIndex(x, y);
+           if (idx === -1) return null;
+           return grid[idx];
+       }
+
+       // Set cell
+       function setCell(x, y, value) {
+           const idx = getIndex(x, y);
+           if (idx !== -1) grid[idx] = value;
+       }
+
+       // Cell types
+       const EMPTY = 0;
+       const SAND = 1;
+       const WATER = 2;
+       const SOIL = 3;
+       const FIRE = 4;
+       const WOOD = 5;
+       const STONE = 6;
+       const MALE = 7;
+       const FEMALE = 8;
+       const HOUSE = 9;
+       const SMOKE = 10;
+
+       // Color mapping
+       function getCellColor(cell) {
+           if (cell === EMPTY) return null;
+           if (cell === SAND) return CONFIG.colors.sand;
+           if (cell === WATER) return CONFIG.colors.water;
+           if (cell === SOIL) return CONFIG.colors.soil;
+           if (cell === FIRE) {
+               // Flicker effect
+               const flicker = Math.random() * 50;
+               return { r: 255, g: 100 + flicker, b: 50 };
+           }
+           if (cell === WOOD) return CONFIG.colors.wood;
+           if (cell === STONE) return CONFIG.colors.stone;
+           if (cell === MALE) return CONFIG.colors.male;
+           if (cell === FEMALE) return CONFIG.colors.female;
+           if (cell === HOUSE) return CONFIG.colors.house;
+           if (cell === SMOKE) return { ...CONFIG.colors.smoke, a: 0.5 };
+           return { r: 255, g: 255, b: 255 };
+       }
+
+       // Update simulation
+       function update() {
+           // Copy grid to nextGrid
+           nextGrid = [...grid];
+           
+           // Update from bottom to top for falling mechanics
+           for (let y = CONFIG.height - 1; y >= 0; y--) {
+               for (let x = 0; x < CONFIG.width; x++) {
+                   const cell = getCell(x, y);
+                   if (cell === EMPTY) continue;
+                   
+                   updateCell(x, y, cell);
+               }
+           }
+           
+           // Swap grids
+           grid = [...nextGrid];
+           
+           // Update humans (simple wandering AI)
+           updateHumans();
+           
+           // Check for auto-spawn
+           const now = Date.now();
+           const timeSinceSpawn = now - lastSpawnTime;
+           const timeLeft = Math.max(0, CONFIG.spawnInterval - timeSinceSpawn);
+           document.getElementById('nextSpawn').textContent = Math.ceil(timeLeft / 1000) + 's';
+           
+           if (timeSinceSpawn > CONFIG.spawnInterval) {
+               spawnRandomFamily();
+               lastSpawnTime = now;
+           }
+           
+           // Check for house building
+           if (population >= CONFIG.houseThreshold && houses.length < Math.floor(population / 10)) {
+               buildHouse();
+           }
+           
+           updateStats();
+       }
+
+       function updateCell(x, y, cell) {
+           const below = getCell(x, y + 1);
+           const belowLeft = getCell(x - 1, y + 1);
+           const belowRight = getCell(x + 1, y + 1);
+           const left = getCell(x - 1, y);
+           const right = getCell(x + 1, y);
+           const above = getCell(x, y - 1);
+           
+           // Sand physics
+           if (cell === SAND) {
+               if (below === EMPTY || below === WATER) {
+                   nextGrid[getIndex(x, y)] = below;
+                   nextGrid[getIndex(x, y + 1)] = SAND;
+               } else if (belowLeft === EMPTY || belowLeft === WATER) {
+                   nextGrid[getIndex(x, y)] = belowLeft;
+                   nextGrid[getIndex(x - 1, y + 1)] = SAND;
+               } else if (belowRight === EMPTY || belowRight === WATER) {
+                   nextGrid[getIndex(x, y)] = belowRight;
+                   nextGrid[getIndex(x + 1, y + 1)] = SAND;
+               }
+           }
+           
+           // Water physics
+           if (cell === WATER) {
+               if (below === EMPTY) {
+                   nextGrid[getIndex(x, y)] = EMPTY;
+                   nextGrid[getIndex(x, y + 1)] = WATER;
+               } else if (belowLeft === EMPTY) {
+                   nextGrid[getIndex(x, y)] = EMPTY;
+                   nextGrid[getIndex(x - 1, y + 1)] = WATER;
+               } else if (belowRight === EMPTY) {
+                   nextGrid[getIndex(x, y)] = EMPTY;
+                   nextGrid[getIndex(x + 1, y + 1)] = WATER;
+               } else if (left === EMPTY && Math.random() > 0.5) {
+                   nextGrid[getIndex(x, y)] = EMPTY;
+                   nextGrid[getIndex(x - 1, y)] = WATER;
+               } else if (right === EMPTY) {
+                   nextGrid[getIndex(x, y)] = EMPTY;
+                   nextGrid[getIndex(x + 1, y)] = WATER;
+               }
+               
+               // Extinguish fire
+               if (above === FIRE) nextGrid[getIndex(x, y - 1)] = SMOKE;
+               if (below === FIRE) nextGrid[getIndex(x, y + 1)] = SMOKE;
+               if (left === FIRE) nextGrid[getIndex(x - 1, y)] = SMOKE;
+               if (right === FIRE) nextGrid[getIndex(x + 1, y)] = SMOKE;
+           }
+           
+           // Fire physics
+           if (cell === FIRE) {
+               // Rise up
+               if (above === EMPTY && Math.random() > 0.3) {
+                   nextGrid[getIndex(x, y)] = EMPTY;
+                   nextGrid[getIndex(x, y - 1)] = FIRE;
+               } else if (above === EMPTY && Math.random() > 0.7) {
+                   nextGrid[getIndex(x, y)] = SMOKE;
+               }
+               
+               // Burn wood
+               if (below === WOOD && Math.random() > 0.9) nextGrid[getIndex(x, y + 1)] = FIRE;
+               if (left === WOOD && Math.random() > 0.9) nextGrid[getIndex(x - 1, y)] = FIRE;
+               if (right === WOOD && Math.random() > 0.9) nextGrid[getIndex(x + 1, y)] = FIRE;
+               
+               // Die out randomly
+               if (Math.random() > 0.95) nextGrid[getIndex(x, y)] = EMPTY;
+           }
+           
+           // Smoke physics
+           if (cell === SMOKE) {
+               if (above === EMPTY) {
+                   nextGrid[getIndex(x, y)] = EMPTY;
+                   nextGrid[getIndex(x, y - 1)] = SMOKE;
+               }
+               if (Math.random() > 0.98) nextGrid[getIndex(x, y)] = EMPTY;
+           }
+       }
+
+       function updateHumans() {
+           // Simple human AI - wander randomly
+           for (let i = humans.length - 1; i >= 0; i--) {
+               const human = humans[i];
+               const idx = getIndex(human.x, human.y);
+               
+               if (idx === -1 || (grid[idx] !== MALE && grid[idx] !== FEMALE)) {
+                   humans.splice(i, 1);
+                   continue;
+               }
+               
+               // Random movement
+               if (Math.random() > 0.7) {
+                   const dx = Math.floor(Math.random() * 3) - 1; // -1, 0, 1
+                   const dy = Math.floor(Math.random() * 3) - 1;
+                   
+                   const newX = human.x + dx;
+                   const newY = human.y + dy;
+                   
+                   const newIdx = getIndex(newX, newY);
+                   if (newIdx !== -1 && grid[newIdx] === EMPTY) {
+                       nextGrid[idx] = EMPTY;
+                       nextGrid[newIdx] = human.type;
+                       human.x = newX;
+                       human.y = newY;
+                   }
+               }
+           }
+           population = humans.length;
+       }
+
+       function spawnRandomFamily() {
+           // Find empty spot
+           let attempts = 0;
+           while (attempts < 100) {
+               const x = Math.floor(Math.random() * (CONFIG.width - 20)) + 10;
+               const y = Math.floor(Math.random() * (CONFIG.height - 20)) + 10;
+               
+               if (getCell(x, y) === EMPTY && getCell(x+1, y) === EMPTY) {
+                   // Spawn pair
+                   nextGrid[getIndex(x, y)] = MALE;
+                   nextGrid[getIndex(x+1, y)] = FEMALE;
+                   
+                   humans.push({ x, y, type: MALE });
+                   humans.push({ x: x+1, y, type: FEMALE });
+                   
+                   showNotification('👨‍👩‍👧‍👦 New family arrived!');
+                   break;
+               }
+               attempts++;
+           }
+       }
+
+       function buildHouse() {
+           // Find suitable location
+           let attempts = 0;
+           while (attempts < 50) {
+               const x = Math.floor(Math.random() * (CONFIG.width - 10)) + 5;
+               const y = Math.floor(Math.random() * (CONFIG.height - 10)) + 5;
+               
+               // Check if area is clear
+               let clear = true;
+               for (let dy = -2; dy <= 2; dy++) {
+                   for (let dx = -2; dx <= 2; dx++) {
+                       if (getCell(x+dx, y+dy) !== EMPTY) {
+                           clear = false;
+                           break;
+                       }
+                   }
+               }
+               
+               if (clear) {
+                   // Build house (3x3)
+                   for (let dy = -1; dy <= 1; dy++) {
+                       for (let dx = -1; dx <= 1; dx++) {
+                           nextGrid[getIndex(x+dx, y+dy)] = HOUSE;
+                       }
+                   }
+                   houses.push({ x, y });
+                   showNotification('🏠 New house built!');
+                   break;
+               }
+               attempts++;
+           }
+       }
+
+       function showNotification(text) {
+           const notif = document.getElementById('notification');
+           notif.textContent = text;
+           notif.style.opacity = '1';
+           setTimeout(() => {
+               notif.style.opacity = '0';
+           }, 3000);
+       }
+
+       function updateStats() {
+           document.getElementById('populationCount').textContent = population;
+           document.getElementById('houseCount').textContent = houses.length;
+       }
+
+       // Render
+       function render() {
+           // Clear canvas
+           ctx.fillStyle = '#0f172a';
+           ctx.fillRect(0, 0, canvas.width, canvas.height);
+           
+           // Draw grid
+           for (let y = 0; y < CONFIG.height; y++) {
+               for (let x = 0; x < CONFIG.width; x++) {
+                   const cell = getCell(x, y);
+                   if (cell !== EMPTY) {
+                       const color = getCellColor(cell);
+                       if (color) {
+                           ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${color.a || 1})`;
+                           ctx.fillRect(x * CONFIG.scale, y * CONFIG.scale, CONFIG.scale, CONFIG.scale);
+                       }
+                   }
+               }
+           }
+       }
+
+       // Game Loop
+       function loop() {
+           update();
+           render();
+           animationId = requestAnimationFrame(loop);
+       }
+
+       // Input Handling
+       function getMousePos(evt) {
+           const rect = canvas.getBoundingClientRect();
+           const scaleX = canvas.width / rect.width;
+           const scaleY = canvas.height / rect.height;
+           
+           const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+           const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+           
+           return {
+               x: Math.floor(((clientX - rect.left) * scaleX) / CONFIG.scale),
+               y: Math.floor(((clientY - rect.top) * scaleY) / CONFIG.scale)
+           };
+       }
+
+       function drawAt(x, y) {
+           const elementMap = {
+               'sand': SAND,
+               'water': WATER,
+               'soil': SOIL,
+               'fire': FIRE,
+               'wood': WOOD,
+               'stone': STONE,
+               'male': MALE,
+               'female': FEMALE
+           };
+           
+           const type = elementMap[selectedElement];
+           if (type === undefined) return;
+           
+           const radius = Math.floor(brushSize / 2);
+           
+           for (let dy = -radius; dy <= radius; dy++) {
+               for (let dx = -radius; dx <= radius; dx++) {
+                   if (dx*dx + dy*dy <= radius*radius) {
+                       const px = x + dx;
+                       const py = y + dy;
+                       if (px >= 0 && px < CONFIG.width && py >= 0 && py < CONFIG.height) {
+                           if (Math.random() > 0.3) { // Add some randomness for natural look
+                               if (type === MALE || type === FEMALE) {
+                                   // Only place if empty and track humans
+                                   if (getCell(px, py) === EMPTY) {
+                                       setCell(px, py, type);
+                                       humans.push({ x: px, y: py, type });
+                                   }
+                               } else {
+                                   setCell(px, py, type);
+                               }
+                           }
+                       }
+                   }
+               }
+           }
+       }
+
+       canvas.addEventListener('mousedown', (e) => {
+           isDrawing = true;
+           const pos = getMousePos(e);
+           drawAt(pos.x, pos.y);
+       });
+
+       canvas.addEventListener('mousemove', (e) => {
+           if (isDrawing) {
+               const pos = getMousePos(e);
+               drawAt(pos.x, pos.y);
+           }
+       });
+
+       canvas.addEventListener('mouseup', () => {
+           isDrawing = false;
+       });
+
+       canvas.addEventListener('mouseleave', () => {
+           isDrawing = false;
+       });
+
+       // Touch support
+       canvas.addEventListener('touchstart', (e) => {
+           e.preventDefault();
+           isDrawing = true;
+           const pos = getMousePos(e);
+           drawAt(pos.x, pos.y);
+       });
+
+       canvas.addEventListener('touchmove', (e) => {
+           e.preventDefault();
+           if (isDrawing) {
+               const pos = getMousePos(e);
+               drawAt(pos.x, pos.y);
+           }
+       });
+
+       canvas.addEventListener('touchend', () => {
+           isDrawing = false;
+       });
+
+       // UI Setup
+       function initUI() {
+           const btnContainer = document.getElementById('elementButtons');
+           
+           Object.entries(ELEMENTS).forEach(([key, data]) => {
+               const btn = document.createElement('button');
+               btn.className = `element-btn p-3 rounded-lg font-semibold text-xs flex flex-col items-center gap-1 ${selectedElement === key ? 'active' : ''}`;
+               btn.style.backgroundColor = data.color;
+               btn.style.color = key === 'sand' || key === 'wood' ? '#000' : '#fff';
+               btn.innerHTML = `
+                   <span class="text-xl">${data.icon}</span>
+                   <span>${data.name}</span>
+                   <div class="tooltip">${data.desc}</div>
+               `;
+               
+               btn.addEventListener('click', () => {
+                   document.querySelectorAll('.element-btn').forEach(b => b.classList.remove('active'));
+                   btn.classList.add('active');
+                   selectedElement = key;
+               });
+               
+               btnContainer.appendChild(btn);
+           });
+           
+           // Brush size slider
+           const slider = document.getElementById('brushSize');
+           const valueDisplay = document.getElementById('brushSizeValue');
+           
+           slider.addEventListener('input', (e) => {
+               brushSize = parseInt(e.target.value);
+               valueDisplay.textContent = brushSize + 'px';
+           });
+           
+           // Clear button
+           document.getElementById('clearBtn').addEventListener('click', () => {
+               initGrid();
+               showNotification('🗑️ Canvas cleared!');
+           });
+           
+       }
+
+       // Start
+       initGrid();
+       initUI();
+       loop();
+       
+       // Initial spawn
+       setTimeout(() => {
+           spawnRandomFamily();
+       }, 1000);
+       
+   </script>
+</body>
+</html>
